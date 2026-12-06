@@ -23,7 +23,8 @@ import {
   Shield,
   ShieldCheck,
   Zap,
-  Globe
+  Globe,
+  KeyRound
 } from 'lucide-react';
 
 interface AdminSettingsProps {
@@ -76,6 +77,13 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   const [newAgentPassword, setNewAgentPassword] = useState('');
   const [newAgentRole, setNewAgentRole] = useState<'admin' | 'agent'>('agent');
   const [showAddModal, setShowAddModal] = useState(false);
+
+  // Change Agent / Admin Password Modal
+  const [passwordTargetAgent, setPasswordTargetAgent] = useState<Agent | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   // Add / Edit Business Modal Form
   const [showBizModal, setShowBizModal] = useState(false);
@@ -320,6 +328,45 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
         body: JSON.stringify({ agentId, role: nextRole }),
       });
     } catch {}
+  };
+
+  const handleUpdateAgentPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordTargetAgent || isUpdatingPassword) return;
+    if (resetPasswordValue.length < 6) {
+      alert('Password must be at least 6 characters.');
+      return;
+    }
+    if (resetPasswordValue !== resetPasswordConfirm) {
+      alert('Passwords do not match.');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const res = await fetch('/api/agents', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: passwordTargetAgent.id,
+          password: resetPasswordValue,
+          requestedById: currentAgent.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(`Failed to update password: ${data.error || 'Unknown error'}`);
+        return;
+      }
+      alert(`Password updated for ${passwordTargetAgent.name}!`);
+      setPasswordTargetAgent(null);
+      setResetPasswordValue('');
+      setResetPasswordConfirm('');
+    } catch (err: any) {
+      alert(`Error updating password: ${err.message}`);
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
   const openAddCannedModal = () => {
@@ -731,7 +778,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center sm:justify-end flex-shrink-0 pl-12 sm:pl-0">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end flex-shrink-0 pl-12 sm:pl-0">
                   <button
                     type="button"
                     onClick={() => handleToggleAgentRole(agent.id)}
@@ -750,6 +797,21 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
                     ) : (
                       <span>Support Agent</span>
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPasswordTargetAgent(agent);
+                      setResetPasswordValue('');
+                      setResetPasswordConfirm('');
+                      setShowResetPassword(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer whitespace-nowrap"
+                    title={`Change password for ${agent.name}`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Password</span>
                   </button>
                 </div>
               </div>
@@ -1115,6 +1177,84 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
                   className="px-4 py-1.5 bg-[#128C7E] text-white text-xs font-bold rounded-lg shadow-sm hover:bg-[#075E54] disabled:opacity-50 cursor-pointer"
                 >
                   {isSavingCanned ? 'Saving...' : 'Save Quick Reply'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Change Agent / Admin Password Modal */}
+      {passwordTargetAgent && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-[#128C7E]" />
+              <span>Change Password</span>
+            </h3>
+            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              Updating login password for <strong>{passwordTargetAgent.name}</strong> ({passwordTargetAgent.email})
+              {passwordTargetAgent.id === currentAgent.id && (
+                <span className="ml-1.5 text-[10px] font-bold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">
+                  Your Account
+                </span>
+              )}
+            </div>
+
+            <form onSubmit={handleUpdateAgentPassword} className="space-y-3">
+              <div>
+                <label className="text-xs font-medium text-slate-700 block mb-1">
+                  New Password (min 6 characters) *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={resetPasswordValue}
+                    onChange={(e) => setResetPasswordValue(e.target.value)}
+                    placeholder="Enter new password"
+                    className="w-full text-xs p-2.5 pr-9 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#128C7E] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword(!showResetPassword)}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-slate-700 block mb-1">
+                  Confirm New Password *
+                </label>
+                <input
+                  type={showResetPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={resetPasswordConfirm}
+                  onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full text-xs p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#128C7E] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setPasswordTargetAgent(null)}
+                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingPassword}
+                  className="px-4 py-1.5 bg-[#128C7E] text-white text-xs font-bold rounded-lg shadow-sm hover:bg-[#075E54] disabled:opacity-50 cursor-pointer"
+                >
+                  {isUpdatingPassword ? 'Updating...' : 'Update Password'}
                 </button>
               </div>
             </form>
