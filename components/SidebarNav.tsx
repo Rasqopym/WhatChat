@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Agent } from '@/types';
 import { 
   MessageSquare, 
@@ -11,7 +11,9 @@ import {
   Bell,
   BellOff,
   Megaphone,
-  Smartphone
+  Smartphone,
+  MoreHorizontal,
+  X
 } from 'lucide-react';
 
 export type ActiveView = 'inbox' | 'dashboard' | 'broadcasts' | 'settings';
@@ -39,6 +41,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 }) => {
   const isAdmin = currentAgent.role === 'admin';
   const alertsActive = notificationPermission === 'granted';
+  const [showMobileMore, setShowMobileMore] = useState(false);
 
   return (
     <>
@@ -176,85 +179,153 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
       </nav>
 
-      {/* MOBILE: Sleek Fixed Bottom Tab Bar */}
+      {/* MOBILE: Sleek Fixed Bottom Tab Bar (5 clean tabs + More sheet) */}
       {!hideMobileBar && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#111b21]/95 backdrop-blur-md border-t border-slate-800 flex items-center justify-around px-2 z-40 select-none">
-          <button
-            onClick={() => onSelectView('inbox')}
-            className={`flex flex-col items-center justify-center space-y-0.5 px-3 py-1 rounded-xl relative ${
-              activeView === 'inbox' ? 'text-[#25D366]' : 'text-slate-400'
-            }`}
-          >
-            <div className="relative">
-              <MessageSquare className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 bg-[#25D366] text-slate-950 text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
+        <>
+          {showMobileMore && (
+            <div
+              onClick={() => setShowMobileMore(false)}
+              className="md:hidden fixed inset-0 bg-black/40 z-40"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute bottom-20 right-3 left-3 bg-[#111b21] border border-slate-700 rounded-2xl p-2 shadow-2xl space-y-1 text-slate-200"
+              >
+                <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    {currentAgent.name} ({isAdmin ? 'Admin' : 'Agent'})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileMore(false)}
+                    className="p-1 text-slate-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEnableNotifications();
+                    setShowMobileMore(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-xs font-semibold"
+                >
+                  {alertsActive ? (
+                    <Bell className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <BellOff className="w-4 h-4 text-amber-400" />
+                  )}
+                  <span>{alertsActive ? 'Push Notifications: Active' : 'Enable Push Notifications'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMore(false);
+                    window.dispatchEvent(new Event('whatchat-open-install'));
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-xs font-semibold text-[#25D366]"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span>Install Mobile App</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMore(false);
+                    onLogout();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-rose-500/10 text-xs font-semibold text-rose-400"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out / Switch Account</span>
+                </button>
+              </div>
             </div>
-            <span className="text-[10px] font-semibold">Chats</span>
-          </button>
+          )}
 
-          <button
-            onClick={() => onSelectView('dashboard')}
-            className={`flex flex-col items-center justify-center space-y-0.5 px-2.5 py-1 rounded-xl ${
-              activeView === 'dashboard' ? 'text-[#25D366]' : 'text-slate-400'
-            }`}
-          >
-            <LayoutDashboard className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Stats</span>
-          </button>
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#111b21]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 items-center px-1 z-40 select-none">
+            <button
+              onClick={() => {
+                setShowMobileMore(false);
+                onSelectView('inbox');
+              }}
+              className={`flex flex-col items-center justify-center space-y-0.5 py-1 rounded-xl relative ${
+                activeView === 'inbox' ? 'text-[#25D366]' : 'text-slate-400'
+              }`}
+            >
+              <div className="relative">
+                <MessageSquare className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 bg-[#25D366] text-slate-950 text-[10px] font-bold rounded-full flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] font-semibold">Chats</span>
+            </button>
 
-          <button
-            onClick={() => onSelectView('broadcasts')}
-            className={`flex flex-col items-center justify-center space-y-0.5 px-2.5 py-1 rounded-xl ${
-              activeView === 'broadcasts' ? 'text-[#25D366]' : 'text-slate-400'
-            }`}
-          >
-            <Megaphone className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Campaign</span>
-          </button>
+            <button
+              onClick={() => {
+                setShowMobileMore(false);
+                onSelectView('dashboard');
+              }}
+              className={`flex flex-col items-center justify-center space-y-0.5 py-1 rounded-xl ${
+                activeView === 'dashboard' ? 'text-[#25D366]' : 'text-slate-400'
+              }`}
+            >
+              <LayoutDashboard className="w-5 h-5" />
+              <span className="text-[10px] font-semibold">Stats</span>
+            </button>
 
-          <button
-            onClick={onEnableNotifications}
-            className={`flex flex-col items-center justify-center space-y-0.5 px-3 py-1 rounded-xl ${
-              alertsActive ? 'text-emerald-400' : 'text-amber-400'
-            }`}
-          >
-            {alertsActive ? <Bell className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
-            <span className="text-[10px] font-semibold">{alertsActive ? 'Alerts On' : 'Enable Push'}</span>
-          </button>
+            <button
+              onClick={() => {
+                setShowMobileMore(false);
+                onSelectView('broadcasts');
+              }}
+              className={`flex flex-col items-center justify-center space-y-0.5 py-1 rounded-xl ${
+                activeView === 'broadcasts' ? 'text-[#25D366]' : 'text-slate-400'
+              }`}
+            >
+              <Megaphone className="w-5 h-5" />
+              <span className="text-[10px] font-semibold">Campaign</span>
+            </button>
 
-          <button
-            onClick={() => onSelectView('settings')}
-            className={`flex flex-col items-center justify-center space-y-0.5 px-3 py-1 rounded-xl relative ${
-              activeView === 'settings' ? 'text-[#25D366]' : 'text-slate-400'
-            }`}
-          >
-            <div className="relative">
-              <Settings className="w-5 h-5" />
-              {!isAdmin && <Lock className="w-2.5 h-2.5 text-amber-400 absolute -top-1 -right-1" />}
-            </div>
-            <span className="text-[10px] font-semibold">Settings</span>
-          </button>
+            <button
+              onClick={() => {
+                setShowMobileMore(false);
+                onSelectView('settings');
+              }}
+              className={`flex flex-col items-center justify-center space-y-0.5 py-1 rounded-xl relative ${
+                activeView === 'settings' ? 'text-[#25D366]' : 'text-slate-400'
+              }`}
+            >
+              <div className="relative">
+                <Settings className="w-5 h-5" />
+                {!isAdmin && <Lock className="w-2.5 h-2.5 text-amber-400 absolute -top-1 -right-1" />}
+              </div>
+              <span className="text-[10px] font-semibold">Settings</span>
+            </button>
 
-          <button
-            onClick={() => window.dispatchEvent(new Event('whatchat-open-install'))}
-            className="flex flex-col items-center justify-center space-y-0.5 px-2.5 py-1 rounded-xl text-[#25D366]"
-          >
-            <Smartphone className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Install</span>
-          </button>
-
-          <button
-            onClick={onLogout}
-            className="flex flex-col items-center justify-center space-y-0.5 px-3 py-1 rounded-xl text-slate-400 hover:text-rose-400"
-          >
-            <LogOut className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Switch</span>
-          </button>
-        </nav>
+            <button
+              onClick={() => setShowMobileMore((v) => !v)}
+              className={`flex flex-col items-center justify-center space-y-0.5 py-1 rounded-xl relative ${
+                showMobileMore ? 'text-[#25D366]' : 'text-slate-400'
+              }`}
+            >
+              <div className="relative">
+                <MoreHorizontal className="w-5 h-5" />
+                {!alertsActive && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400" />
+                )}
+              </div>
+              <span className="text-[10px] font-semibold">More</span>
+            </button>
+          </nav>
+        </>
       )}
     </>
   );

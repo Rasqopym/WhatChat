@@ -105,6 +105,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
   const [forwardSearch, setForwardSearch] = useState('');
   const [isForwarding, setIsForwarding] = useState(false);
+  const [activeMsgId, setActiveMsgId] = useState<string | null>(null);
 
   const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -447,6 +448,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             >
               <div className={`flex items-center gap-1.5 max-w-[88%] md:max-w-[70%] ${isCustomer ? 'flex-row' : 'flex-row-reverse'}`}>
                 <div
+                  onClick={() => setActiveMsgId((prev) => (prev === msg.id ? null : msg.id))}
                   className={`rounded-xl p-3 text-sm shadow-sm relative ${
                     activeReaction ? 'mb-2.5' : ''
                   } ${
@@ -636,8 +638,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 )}
                 </div>
 
-                {/* Hover Action Buttons: Reply, React, Forward */}
-                <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-lg px-1 py-0.5 shadow-sm flex-shrink-0">
+                {/* Hover / Tap Action Buttons: Reply, React, Forward */}
+                <div
+                  className={`${
+                    activeMsgId === msg.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                  } transition-opacity flex items-center gap-0.5 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-lg px-1 py-0.5 shadow-sm flex-shrink-0`}
+                >
                   <button
                     type="button"
                     onClick={() => setReplyingTo(msg)}
@@ -754,67 +760,65 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         </div>
       ) : (
         /* Normal Composer */
-        <div className="bg-white border-t border-slate-200 p-3">
-          {/* Quick Action Toolbar */}
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => setShowCanned(!showCanned)}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg flex items-center space-x-1 transition-colors"
-              >
-                <Zap className="w-3.5 h-3.5 text-amber-500" />
-                <span>Canned (/templates)</span>
-              </button>
+        <div className="bg-white border-t border-slate-200 px-2.5 py-2 md:p-3">
+          {/* Quick Action Toolbar (single-line horizontal scroll on mobile) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mb-1.5">
+            <button
+              onClick={() => setShowCanned(!showCanned)}
+              className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <span>Canned</span>
+            </button>
 
-              {/* Hidden File Input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                onChange={handleFileChange}
-                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-                className="hidden"
-              />
+            {/* Hidden File Input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleFileChange}
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+              className="hidden"
+            />
 
-              {/* File Attachment Button */}
+            {/* File Attachment Button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer"
+              title="Attach Photo, Video, or Document"
+            >
+              <Paperclip className="w-3.5 h-3.5 text-slate-600" />
+              <span>Attach</span>
+            </button>
+
+            {/* WhatsApp Approved Template Button */}
+            {onOpenTemplateClick && (
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg flex items-center space-x-1 transition-colors cursor-pointer"
-                title="Attach Photo, Video, or Document"
+                onClick={onOpenTemplateClick}
+                className="text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer"
+                title="Send Approved WhatsApp Template (Works after 24h)"
               >
-                <Paperclip className="w-3.5 h-3.5 text-slate-600" />
-                <span>Attach</span>
+                <LayoutTemplate className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Template</span>
               </button>
-
-              {/* WhatsApp Approved Template Button */}
-              {onOpenTemplateClick && (
-                <button
-                  type="button"
-                  onClick={onOpenTemplateClick}
-                  className="text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-lg flex items-center space-x-1 transition-colors cursor-pointer"
-                  title="Send Approved WhatsApp Template (Works after 24h)"
-                >
-                  <LayoutTemplate className="w-3.5 h-3.5 text-indigo-600" />
-                  <span className="hidden sm:inline">Template</span>
-                </button>
-              )}
-            </div>
+            )}
 
             {/* AI Draft Button */}
             <button
               onClick={handleAiDraft}
               disabled={isAiDrafting}
-              className="text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-3 py-1 rounded-lg flex items-center space-x-1.5 transition-colors disabled:opacity-50"
+              className="ml-auto text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors disabled:opacity-50 whitespace-nowrap flex-shrink-0 cursor-pointer"
             >
               {isAiDrafting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                  <span>AI Drafting...</span>
+                  <span>Drafting...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Draft Reply with AI</span>
+                  <span>AI Draft</span>
                 </>
               )}
             </button>
@@ -843,10 +847,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           )}
 
           {/* Input & Send Form */}
-          <form onSubmit={handleSend} className="flex items-end space-x-2">
-            <div className="flex-1 bg-slate-50 rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-[#128C7E] focus-within:border-transparent p-2">
+          <form onSubmit={handleSend} className="flex items-end space-x-1.5 md:space-x-2">
+            <div className="flex-1 bg-slate-50 rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-[#128C7E] focus-within:border-transparent px-2.5 py-1.5 md:p-2">
               <textarea
-                rows={2}
+                rows={1}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
@@ -855,8 +859,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     handleSend();
                   }
                 }}
-                placeholder={`Reply as ${currentAgent.name}... (Press Enter to send, Shift+Enter for new line)`}
-                className="w-full bg-transparent resize-none text-sm text-slate-800 focus:outline-none placeholder:text-slate-400"
+                placeholder={`Message ${conversation.contact?.name || 'customer'}...`}
+                className="w-full bg-transparent resize-none text-sm text-slate-800 focus:outline-none placeholder:text-slate-400 max-h-28"
               />
             </div>
 
@@ -864,7 +868,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <button
               type="button"
               onClick={startRecording}
-              className="w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors flex-shrink-0"
+              className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors flex-shrink-0"
               title="Record Voice Message"
             >
               <Mic className="w-5 h-5 text-slate-600" />
@@ -874,7 +878,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <button
               type="submit"
               disabled={(!inputText.trim() && !pendingFile) || isSending}
-              className="w-11 h-11 rounded-full bg-[#128C7E] hover:bg-[#075E54] text-white flex items-center justify-center transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+              className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-[#128C7E] hover:bg-[#075E54] text-white flex items-center justify-center transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
             >
               {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5 ml-0.5" />}
             </button>

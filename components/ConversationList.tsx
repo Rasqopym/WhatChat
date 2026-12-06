@@ -173,7 +173,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       </div>
 
       {/* Conversations Scroll Area */}
-      <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+      <div className="flex-1 overflow-y-auto divide-y divide-slate-100 pb-20 md:pb-0">
         {filtered.length === 0 ? (
           <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center">
             <Inbox className="w-10 h-10 mb-2 opacity-50" />
