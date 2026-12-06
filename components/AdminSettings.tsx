@@ -693,15 +693,15 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
           </div>
         </div>
 
-        {/* Section 3: 10 Team Members & Device Access */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        {/* Section 3: Team Members & Device Access */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center flex-shrink-0">
                 <Users className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">10 Team Member Accounts & Roles</h2>
+                <h2 className="text-base font-bold text-slate-900">Team Member Accounts & Roles ({agents.length})</h2>
                 <p className="text-xs text-slate-500">Manage agent logins and permissions across simultaneous devices</p>
               </div>
             </div>
@@ -709,7 +709,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="px-3.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer"
+              className="px-3.5 py-2 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-semibold rounded-xl flex items-center justify-center space-x-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" />
               <span>Invite New Agent</span>
@@ -718,24 +718,24 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
 
           <div className="divide-y divide-slate-100">
             {agents.map((agent) => (
-              <div key={agent.id} className="py-3 flex items-center justify-between">
-                <div className="flex items-center space-x-3">
+              <div key={agent.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center space-x-3 min-w-0">
                   <img
                     src={agent.avatar_url || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'}
                     alt={agent.name}
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 flex-shrink-0"
                   />
-                  <div>
-                    <div className="text-xs font-bold text-slate-800">{agent.name}</div>
-                    <div className="text-[11px] text-slate-400">{agent.email}</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 truncate">{agent.name}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{agent.email}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-3">
+                <div className="flex items-center sm:justify-end flex-shrink-0 pl-12 sm:pl-0">
                   <button
                     type="button"
                     onClick={() => handleToggleAgentRole(agent.id)}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                       agent.role === 'admin'
                         ? 'bg-purple-100 text-purple-800 hover:bg-purple-200'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -814,7 +814,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
         </div>
 
         {/* Dynamic Sticky Save Bar */}
-        <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200">
           <div>
             {saveSuccess ? (
               <div className="flex items-center space-x-2 text-emerald-700 text-sm font-semibold">
@@ -831,7 +831,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
           <button
             type="submit"
             disabled={isSaving}
-            className={`px-7 py-3 text-white font-bold text-sm rounded-xl flex items-center space-x-2 shadow-lg transition-all cursor-pointer ${
+            className={`w-full sm:w-auto justify-center px-6 py-3 text-white font-bold text-sm rounded-xl flex items-center space-x-2 shadow-lg transition-all cursor-pointer whitespace-nowrap ${
               saveSuccess
                 ? 'bg-emerald-600 shadow-emerald-600/30'
                 : 'bg-[#075E54] hover:bg-[#128C7E] shadow-[#075E54]/25'
