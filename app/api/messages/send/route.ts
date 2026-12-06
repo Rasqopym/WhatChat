@@ -73,9 +73,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Record in messages table without storing heavy base64 blobs in PostgreSQL
+    // 4. Record in messages table using Meta Media proxy URL (no heavy base64 blobs in PostgreSQL)
     const validSenderId = agentId && UUID_REGEX.test(agentId) ? agentId : null;
-    const safeMediaUrl = media?.url && !media.url.startsWith('data:') ? media.url : null;
+    const uploadedMediaId = 'mediaId' in sendResult ? sendResult.mediaId : null;
+    let proxyMediaUrl: string | null = null;
+    if (uploadedMediaId) {
+      const qs = new URLSearchParams();
+      if (conversation.business_id) qs.set('businessId', conversation.business_id);
+      if (media?.name) qs.set('filename', media.name);
+      const qsStr = qs.toString();
+      proxyMediaUrl = `/api/media/${uploadedMediaId}${qsStr ? `?${qsStr}` : ''}`;
+    }
+    const safeMediaUrl =
+      media?.url && !media.url.startsWith('data:') ? media.url : proxyMediaUrl;
     const mediaLabel =
       media?.type === 'image'
         ? `Photo: ${media.name || 'image'}`

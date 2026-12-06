@@ -135,7 +135,7 @@ export async function sendWhatsAppMediaMessage(params: {
     throw new Error(msgData.error?.message || 'Failed to send WhatsApp media message');
   }
 
-  return { success: true, messageId: msgData.messages?.[0]?.id };
+  return { success: true, messageId: msgData.messages?.[0]?.id, mediaId: uploadData.id as string };
 }
 
 export async function sendWhatsAppTemplateMessage(params: {
