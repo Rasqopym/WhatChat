@@ -1,7 +1,58 @@
 import { Message } from '@/types';
 import { activeSettings } from '@/lib/settings-store';
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+
+function resolveGeminiKey(apiKeyOverride?: string): string {
+  return (
+    apiKeyOverride ||
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
+    activeSettings?.geminiApiKey ||
+    ''
+  ).trim();
+}
+
+/**
+ * Diagnostic helper to verify Gemini connectivity and surface exact API errors
+ */
+export async function testGeminiConnection(
+  apiKeyOverride?: string
+): Promise<{ ok: boolean; hasKey: boolean; model?: string; error?: string }> {
+  const apiKey = resolveGeminiKey(apiKeyOverride);
+  if (!apiKey || apiKey.includes('your_gemini_api_key')) {
+    return {
+      ok: false,
+      hasKey: false,
+      error: 'GEMINI_API_KEY is not set in Vercel Environment Variables or Admin Settings.',
+    };
+  }
+
+  let lastError = 'Unknown Gemini API error';
+  for (const model of GEMINI_MODELS) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'Reply with: OK' }] }],
+          generationConfig: { maxOutputTokens: 16 },
+        }),
+      });
+      if (response.ok) {
+        return { ok: true, hasKey: true, model };
+      }
+      const errData = await response.json().catch(() => ({}));
+      lastError = `${model}: HTTP ${response.status} — ${errData?.error?.message || response.statusText}`;
+    } catch (err: any) {
+      lastError = `${model}: ${err?.message || 'Network error'}`;
+    }
+  }
+
+  return { ok: false, hasKey: true, error: lastError };
+}
 
 /**
  * Calls Google Gemini Flash to generate text based on a prompt
@@ -11,7 +62,7 @@ export async function callGemini(
   systemInstruction?: string,
   apiKeyOverride?: string
 ): Promise<string | null> {
-  const apiKey = apiKeyOverride || process.env.GEMINI_API_KEY || activeSettings?.geminiApiKey;
+  const apiKey = resolveGeminiKey(apiKeyOverride);
   if (!apiKey || apiKey.includes('your_gemini_api_key')) {
     return null;
   }
@@ -33,7 +84,8 @@ export async function callGemini(
       });
 
       if (!response.ok) {
-        console.warn(`Gemini API (${model}) returned ${response.status}`);
+        const errBody = await response.text().catch(() => '');
+        console.warn(`Gemini API (${model}) returned ${response.status}: ${errBody.slice(0, 200)}`);
         continue;
       }
 
@@ -189,12 +241,13 @@ export async function generateAutoReply(params: {
     .map((m) => `${m.sender_type === 'customer' ? (params.contactName || 'Customer') : 'Assistant'}: ${m.text || ''}`)
     .join('\n');
 
-  const system = `You are the 24/7 AI WhatsApp Assistant for ${params.businessName || 'our business'}.
-${params.businessContext ? `Business Knowledge & Guidelines:\n${params.businessContext}\n` : ''}
+  const system = `You are the 24/7 AI WhatsApp Sales & Support Assistant for ${params.businessName || 'our business'}.
+${params.businessContext ? `Business Knowledge & Catalog:\n${params.businessContext}\n` : ''}
 Rules:
-- Be warm, concise (1-3 sentences), and helpful for WhatsApp.
-- Answer questions using ONLY the business context above when possible.
-- If the customer has a complex request, account-specific issue, billing dispute, or explicitly asks for a human, reply politely that you are handing them over to a human specialist and append [HANDOFF] at the very end of your response.`;
+- Respond like a helpful, knowledgeable sales & support representative on WhatsApp (1-3 concise sentences).
+- Answer product, availability, and pricing questions directly using the Business Knowledge above.
+- If the customer names a product (e.g. a solar pump, inverter, panel, or accessory) without specifying size/model/quantity, briefly confirm we can help and ask the clarifying detail needed (e.g. HP/wattage/capacity) — do NOT just send a generic "our team will get back to you" message.
+- Only escalate with [HANDOFF] at the very end if the customer explicitly asks for a human/agent, has a payment/order dispute, or needs a custom bulk quote not covered in Business Knowledge.`;
 
   const prompt = `Recent conversation:\n${historyText}\n\nLatest customer message: "${params.latestMessage}"\n\nWrite the next assistant reply:`;
 

@@ -85,6 +85,10 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
+  // Gemini AI Connection Test
+  const [isTestingAi, setIsTestingAi] = useState(false);
+  const [aiTestStatus, setAiTestStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
   // Add / Edit Business Modal Form
   const [showBizModal, setShowBizModal] = useState(false);
 
@@ -679,13 +683,55 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
               <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                 Google Gemini API Key
               </label>
-              <input
-                type="password"
-                value={form.geminiApiKey}
-                onChange={(e) => setForm({ ...form, geminiApiKey: e.target.value })}
-                placeholder="AIzaSy..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-600"
-              />
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="password"
+                  value={form.geminiApiKey}
+                  onChange={(e) => setForm({ ...form, geminiApiKey: e.target.value })}
+                  placeholder="AIzaSy... (or configured in Vercel GEMINI_API_KEY)"
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                />
+                <button
+                  type="button"
+                  disabled={isTestingAi}
+                  onClick={async () => {
+                    setIsTestingAi(true);
+                    setAiTestStatus(null);
+                    try {
+                      const res = await fetch('/api/ai/test', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ geminiApiKey: form.geminiApiKey || undefined }),
+                      });
+                      const data = await res.json();
+                      setAiTestStatus(
+                        data.ok
+                          ? { ok: true, text: `Connected (${data.model})` }
+                          : { ok: false, text: data.error || 'Connection failed' }
+                      );
+                    } catch (err: any) {
+                      setAiTestStatus({ ok: false, text: err.message });
+                    } finally {
+                      setIsTestingAi(false);
+                    }
+                  }}
+                  className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                >
+                  {isTestingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>{isTestingAi ? 'Testing...' : 'Test AI'}</span>
+                </button>
+              </div>
+              {aiTestStatus && (
+                <p
+                  className={`text-xs font-medium mt-1.5 px-2.5 py-1.5 rounded-lg border ${
+                    aiTestStatus.ok
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                  }`}
+                >
+                  {aiTestStatus.text}
+                </p>
+              )}
               <p className="text-[11px] text-slate-400 mt-1">
                 Obtain a free API key with generous limits from{' '}
                 <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="text-purple-600 underline">
