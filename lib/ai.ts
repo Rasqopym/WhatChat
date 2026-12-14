@@ -1,7 +1,30 @@
 import { Message } from '@/types';
 import { activeSettings } from '@/lib/settings-store';
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro'];
+
+async function discoverAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const candidates: string[] = (data?.models || [])
+      .filter((m: any) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+      .filter((name: string) => name.includes('gemini') && !name.includes('embedding') && !name.includes('tts'));
+
+    // Prefer flash / flash-lite models first
+    return candidates.sort((a, b) => {
+      const aScore = a.includes('flash') ? 0 : 1;
+      const bScore = b.includes('flash') ? 0 : 1;
+      return aScore - bScore;
+    });
+  } catch {
+    return [];
+  }
+}
 
 function resolveGeminiKey(apiKeyOverride?: string): string {
   return (
@@ -30,7 +53,10 @@ export async function testGeminiConnection(
   }
 
   let lastError = 'Unknown Gemini API error';
-  for (const model of GEMINI_MODELS) {
+  const discovered = await discoverAvailableGeminiModels(apiKey);
+  const modelsToTry = Array.from(new Set([...GEMINI_MODELS, ...discovered]));
+
+  for (const model of modelsToTry) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const response = await fetch(url, {
@@ -67,34 +93,45 @@ export async function callGemini(
     return null;
   }
 
-  for (const model of GEMINI_MODELS) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
-          generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 600,
-          },
-        }),
-      });
+  const tryModels = async (models: string[]): Promise<string | null> => {
+    for (const model of models) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 600,
+            },
+          }),
+        });
 
-      if (!response.ok) {
-        const errBody = await response.text().catch(() => '');
-        console.warn(`Gemini API (${model}) returned ${response.status}: ${errBody.slice(0, 200)}`);
-        continue;
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => '');
+          console.warn(`Gemini API (${model}) returned ${response.status}: ${errBody.slice(0, 200)}`);
+          continue;
+        }
+
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text.trim();
+      } catch (err) {
+        console.error(`Gemini API error (${model}):`, err);
       }
-
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text.trim();
-    } catch (err) {
-      console.error(`Gemini API error (${model}):`, err);
     }
+    return null;
+  };
+
+  const direct = await tryModels(GEMINI_MODELS);
+  if (direct) return direct;
+
+  const discovered = await discoverAvailableGeminiModels(apiKey);
+  if (discovered.length > 0) {
+    return await tryModels(discovered);
   }
 
   return null;
