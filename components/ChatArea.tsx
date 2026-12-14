@@ -69,6 +69,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [isAiDrafting, setIsAiDrafting] = useState(false);
   const [showCanned, setShowCanned] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const prevConvIdRef = useRef<string | null>(null);
+  const prevLastMsgIdRef = useRef<string | null>(null);
 
   // Voice Note Recording State
   const [isRecording, setIsRecording] = useState(false);
@@ -130,10 +133,28 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }).catch(() => {});
   };
 
-  // Auto-scroll
+  // Smart Auto-scroll: only scroll when switching chats or when a new message arrives while near bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const convId = conversation?.id || null;
+    const lastMsg = messages[messages.length - 1];
+    const lastMsgId = lastMsg?.id || null;
+
+    if (convId !== prevConvIdRef.current) {
+      prevConvIdRef.current = convId;
+      prevLastMsgIdRef.current = lastMsgId;
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      return;
+    }
+
+    if (lastMsgId && lastMsgId !== prevLastMsgIdRef.current) {
+      prevLastMsgIdRef.current = lastMsgId;
+      const el = messagesContainerRef.current;
+      const isNearBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+      if (isNearBottom || lastMsg?.sender_type === 'agent') {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  }, [conversation?.id, messages]);
 
   // Recording Timer
   useEffect(() => {
@@ -436,7 +457,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       )}
 
       {/* 3. Messages Feed */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
+      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
         {messages.map((msg) => {
           const isCustomer = msg.sender_type === 'customer';
           const activeReaction = reactionsMap[msg.id];

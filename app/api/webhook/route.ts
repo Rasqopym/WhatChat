@@ -239,7 +239,8 @@ export async function POST(req: NextRequest) {
             .eq('whatsapp_message_id', quotedWamid)
             .maybeSingle();
           if (quotedMsg?.text) {
-            const cleanQuote = quotedMsg.text.replace(/\s+/g, ' ').slice(0, 90);
+            const stripped = quotedMsg.text.replace(/^> Replying to: "[^"]*"\n/, '');
+            const cleanQuote = stripped.replace(/\s+/g, ' ').slice(0, 90);
             messageText = `> Replying to: "${cleanQuote}"\n${messageText}`;
           }
         } catch {
